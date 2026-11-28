@@ -1,7 +1,7 @@
 {
 	"name": "blackbox",
 	"private": true,
-	"packageManager": "pnpm@9.15.0",
+	"packageManager": "pnpm@11.29.0",
 	"engines": {
 		"node": "26.13.1"
 	},
