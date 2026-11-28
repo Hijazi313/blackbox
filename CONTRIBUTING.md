@@ -10,14 +10,14 @@ Follow the [README](README.md) to install the pinned Node and pnpm versions. Run
 
 - Treat `main` as the integration branch. Start each independent change from an up-to-date `origin/main` on a short-lived topic branch. Agent-created branches use `codex/<short-description>` unless instructed otherwise; other contributors can use names such as `feat/<description>` or `fix/<description>`.
 - Before branching, inspect `git status --short --branch` and preserve any staged, unstaged, or untracked work. Fetch the remote, then create the branch from the intended base, for example `git switch --no-track -c codex/add-redaction origin/main`. Do not silently discard changes or move another person's branch.
-- Use a separate worktree when concurrent work or unrelated changes would interfere; otherwise reuse the existing checkout. A worktree is another checkout sharing the same Git repository, but it does not isolate ports, credentials, services, or uncommitted files. Coordinate ownership and retain work before removing one.
-- Keep one branch focused on a coherent change. State the milestone, branch, checkout, base, owner, outstanding work, and verification status at handoff. Do not create a separate tracker solely for this information.
+- Use a separate worktree when work would interfere; coordinate ownership and preserve work before removing it. Worktrees share the repository and do not isolate ports, credentials, or services.
+- Keep branches focused; at handoff state the milestone, branch, checkout, base, owner, outstanding work, and verification status.
 
 ## Build and verify
 
-- Follow the current milestone and existing code conventions. Keep `packages/core` free of network and file I/O, validate incoming data with Zod, forward messages faithfully, redact secrets before storage or logging, and bind servers to `127.0.0.1` unless directed otherwise.
-- Add tests for behavior and relevant edge cases. Use fixtures rather than live services or AI models. The [fake server README](fixtures/fake-server/README.md) describes its behavior and limits; its tests require a temporary localhost port.
-- Justify each new dependency and consider an alternative. Record decisions that could reasonably go another way in [docs/decisions](docs/decisions/) using the [template](docs/decisions/0000-template.md). Keep explanations of purpose and limitations close to the code they describe.
+- Follow the current milestone and existing code conventions. Keep `packages/core` free of network and file I/O, validate incoming data with Zod, forward messages faithfully, and bind servers to `127.0.0.1` unless directed otherwise. Redact sensitive headers before storage; request and response bodies stay raw in the local store (needed for replay; see [decision 0003](docs/decisions/0003-event-record.md)). Body redaction applies to exports and Blackbox's own diagnostic logs.
+- Add tests for behavior and relevant edge cases. Use fixtures rather than live services or AI models. Tests must not pass with zero tests; do not enable `passWithNoTests`. The [fake server README](fixtures/fake-server/README.md) describes its behavior and limits; its tests require a temporary localhost port.
+- Justify each new dependency and consider an alternative. Do not bypass pnpm's release-age policy; any new install-script allowance needs a decision note. Record decisions that could reasonably go another way in [docs/decisions](docs/decisions/) using the [template](docs/decisions/0000-template.md). Keep explanations of purpose and limitations close to the code they describe.
 - Before proposing a change, run the same checks as CI from the repository root:
 
 ```sh
@@ -27,7 +27,7 @@ pnpm lint
 pnpm test
 ```
 
-Report actual results, failures, and checks not run. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
+`pnpm build` includes TypeScript typechecking for the current workspace packages; each package's build runs `tsc`. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
 
 ## Commits and publishing
 
@@ -45,4 +45,4 @@ Report actual results, failures, and checks not run. Fix failures or explain a b
 
 ## Repository hygiene
 
-Do not commit credentials, real session data, dependencies, generated build output, or logs. Keep fixtures and captured traffic sanitized. Review staged content: `.gitignore` does not untrack files or detect secrets. If a secret is committed, revoke or rotate it; deleting it in a later commit is insufficient.
+Do not commit credentials, real session data, dependencies, generated build output, or logs. Keep fixtures and captured traffic sanitized. The `recordings/` directory must be gitignored because it holds raw bodies; **current gap:** `.gitignore` does not yet contain that entry, so do not place recordings there until it is added. Review staged content: `.gitignore` does not untrack files or detect secrets. If a secret is committed, revoke or rotate it; deleting it in a later commit is insufficient.
