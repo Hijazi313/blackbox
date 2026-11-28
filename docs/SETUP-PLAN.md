@@ -30,6 +30,7 @@ Checkpoint: human sees a real raw call and response.
 
 **M3: Core types and redaction.**
 Event schema in zod, redaction function, era detection helper. Unit tests including nasty cases (mixed-case headers, missing body, invalid JSON).
+Era-detection notes: modern wire results have `resultType`; modern errors include `-32020` (header mismatch), `-32021` (missing client capability), and `-32022` (unsupported protocol version). Treat these as evidence, not conclusive proof of an entire conversation's era: a modern discovery probe can precede legacy fallback, errors can signal rejection, and unknown or custom messages may be ambiguous. Never let classification alter relaying.
 Teach: why validate at the boundary, why redaction is tested first.
 Decision: `0003` event record vs OpenTelemetry, and what a "run" is.
 Checkpoint: tests pass, decision 0003 accepted.

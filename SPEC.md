@@ -22,13 +22,13 @@ This spec details setup plus v1. v2 and v3 are outlined only; they get their own
 
 ## 2. Protocol facts to build on **[verify all]**
 
-- Spec revision 2026-07-28 made the protocol stateless: no `initialize` handshake, no `Mcp-Session-Id`. Each request carries its protocol version, client info and capabilities in `_meta`. Capabilities are advertised via `server/discover`.
-- Two "eras" exist: **legacy** (2025-11-25 and earlier, handshake plus session ID) and **modern** (2026-07-28 and later). Real servers may speak either.
+- Spec revision 2026-07-28 made the protocol stateless: no `initialize` handshake, no `Mcp-Session-Id`. Each request carries its protocol version and client capabilities in `_meta`; client info is recommended, not required. Servers advertise capabilities via `server/discover`, which clients need not call first.
+- Two "eras" exist: **legacy** (2025-11-25 and earlier, handshake and optional HTTP session ID) and **modern** (2026-07-28 and later). Real servers may speak either.
 - Modern HTTP requests carry headers such as `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`.
-- TypeScript SDK v2 packages: `@modelcontextprotocol/server`, `@modelcontextprotocol/client` and thin adapters (`/node`, `/express`). The old `@modelcontextprotocol/sdk` is the 1.x legacy line. Do not use 1.x.
+- TypeScript SDK v2 is stable and supports stateless MCP. Its packages include `@modelcontextprotocol/server`, `@modelcontextprotocol/client` and separate thin adapters `@modelcontextprotocol/node` and `@modelcontextprotocol/express`. The old `@modelcontextprotocol/sdk` is the 1.x legacy line. Do not use 1.x.
 - Tooling needs Node 20+ and zod 4.
 - Docs: https://ts.sdk.modelcontextprotocol.io/v2/llms.txt, https://modelcontextprotocol.io/specification/latest.md
-- Install the exact current versions from npm and record them in `docs/decisions/0002-sdk-and-versions.md`. Sources disagreed on beta vs stable, so check.
+- Re-check current versions from npm at install time and record exact installed versions in `docs/decisions/0002-sdk-and-versions.md`.
 
 ## 3. Architecture principles
 
