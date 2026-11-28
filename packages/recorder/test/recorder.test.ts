@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import {
 	chmod,
 	mkdir,
@@ -9,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
 import { Recorder, readEvents } from "../src/index.js";
 
@@ -50,14 +52,6 @@ test("serializes 1000 concurrent appends and drains on close", async () => {
 	expect(result.events.map((e) => e.seq)).toEqual(
 		Array.from({ length: 1000 }, (_, i) => i),
 	);
-	expect(await recorder.append(event())).toMatchObject({
-		ok: false,
-		error: { kind: "closed" },
-	});
-	if (process.platform !== "win32") {
-		expect((await stat(dir)).mode & 0o777).toBe(0o700);
-		expect((await stat(file)).mode & 0o777).toBe(0o600);
-	}
 });
 
 test("preserves a large body and special characters in single lines", async () => {
@@ -73,21 +67,11 @@ test("preserves a large body and special characters in single lines", async () =
 
 test("returns typed errors for invalid inputs and paths", async () => {
 	const dir = await root();
-	expect(
-		await new Recorder(join(dir, "missing", "child"), "run-1").append(event()),
-	).toMatchObject({ ok: false, error: { kind: "io_error" } });
 	const blocked = join(dir, "file");
 	await writeFile(blocked, "x");
 	expect(await new Recorder(blocked, "run-1").append(event())).toMatchObject({
 		ok: false,
 		error: { kind: "io_error" },
-	});
-	const targetDir = join(dir, "target");
-	await mkdir(targetDir);
-	await mkdir(join(targetDir, "run-1.jsonl"));
-	expect(await new Recorder(targetDir, "run-1").append(event())).toMatchObject({
-		ok: false,
-		error: { kind: "duplicate_run" },
 	});
 	const recorder = new Recorder(join(dir, "events"), "run-1");
 	expect(await recorder.append({})).toMatchObject({
@@ -167,3 +151,70 @@ test("returns a typed error when a file cannot be read", async () => {
 		errors: [{ kind: "io_error", message: "Could not read events" }],
 	});
 });
+
+test("returns an error when appending after close", async () => {
+	const recorder = new Recorder(join(await root(), "events"), "run-1");
+	await recorder.close();
+	expect(await recorder.append(event())).toMatchObject({
+		ok: false,
+		error: { kind: "closed" },
+	});
+});
+
+test("creates private directory and file permissions", async () => {
+	if (process.platform === "win32") return;
+	const dir = join(await root(), "events");
+	const recorder = new Recorder(dir, "run-1");
+	expect(await recorder.append(event())).toEqual({ ok: true });
+	await recorder.close();
+	expect((await stat(dir)).mode & 0o777).toBe(0o700);
+	expect((await stat(join(dir, "run-1.jsonl"))).mode & 0o777).toBe(0o600);
+});
+
+test("returns an error if the output directory parent is missing", async () => {
+	const dir = join(await root(), "missing", "child");
+	expect(await new Recorder(dir, "run-1").append(event())).toMatchObject({
+		ok: false,
+		error: { kind: "io_error" },
+	});
+});
+
+test("returns a distinct error when the run-file path is a directory", async () => {
+	const dir = await root();
+	await mkdir(join(dir, "run-1.jsonl"));
+	expect(await new Recorder(dir, "run-1").append(event())).toMatchObject({
+		ok: false,
+		error: { kind: "run_path_is_directory" },
+	});
+});
+
+test.skipIf(process.platform === "win32")(
+	"creates private permissions under umask 000 in a child process",
+	async () => {
+		const dir = join(await root(), "events");
+		const moduleUrl = new URL("../dist/index.js", import.meta.url).href;
+		const script = `
+ process.umask(0);
+ const { Recorder } = await import(process.argv[1]);
+ const { stat } = await import("node:fs/promises");
+ const { join } = await import("node:path");
+ const dir = process.argv[2];
+ const recorder = new Recorder(dir, "run-1");
+ const result = await recorder.append(JSON.parse(process.argv[3]));
+ await recorder.close();
+ console.log(JSON.stringify({ result, directory: (await stat(dir)).mode & 0o777, file: (await stat(join(dir, "run-1.jsonl"))).mode & 0o777 }));`;
+		const { stdout } = await promisify(execFile)(process.execPath, [
+			"--input-type=module",
+			"-e",
+			script,
+			moduleUrl,
+			dir,
+			JSON.stringify(event()),
+		]);
+		expect(JSON.parse(stdout)).toEqual({
+			result: { ok: true },
+			directory: 0o700,
+			file: 0o600,
+		});
+	},
+);

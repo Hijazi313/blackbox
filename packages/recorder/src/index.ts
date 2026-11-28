@@ -1,11 +1,12 @@
 import type { FileHandle } from "node:fs/promises";
-import { mkdir, open, readFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Event, eventSchema } from "@blackbox/core";
 
 export type RecorderError = {
 	kind:
 		| "duplicate_run"
+		| "run_path_is_directory"
 		| "invalid_event"
 		| "invalid_run_id"
 		| "run_id_mismatch"
@@ -75,8 +76,15 @@ export class Recorder {
 						0o600,
 					);
 				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code === "EEXIST")
+					if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+						const existing = await lstat(join(this.dir, `${this.runId}.jsonl`));
+						if (existing.isDirectory())
+							return failure(
+								"run_path_is_directory",
+								"Run file path is a directory",
+							);
 						return failure("duplicate_run", "Run file already exists");
+					}
 					throw error;
 				}
 			}

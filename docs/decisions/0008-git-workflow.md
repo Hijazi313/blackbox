@@ -7,4 +7,4 @@ Options:
 Choice: Use topic branches and pull requests; prefer squash merging focused changes.
 Why: A clear review and verification boundary supports reliable collaboration. GitHub branch protection is an intended administrative follow-up, not an assertion that it is already configured. Explicit user instructions can authorize exceptions.
 What would change it: A documented team need that makes another workflow safer or more practical.
-Status: proposed
+Status: superseded by the current workflow in [AGENTS.md](../../AGENTS.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
