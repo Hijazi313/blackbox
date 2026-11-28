@@ -2,13 +2,13 @@
 
 Blackbox is an MCP proxy for recording tool traffic. The workspace is a skeleton; proxy behavior is not implemented yet.
 
-The project pins Node.js 26.13.1 in `.nvmrc` and pnpm 9.15.0 in `package.json`.
+The project pins Node.js 26.13.1 in `.nvmrc` and pnpm 11.29.0 in `package.json`.
 Install [nvm](https://github.com/nvm-sh/nvm) and run the following from the repository root:
 
 ```sh
 nvm install
 nvm use
-npm install --global pnpm@9.15.0 # once for this Node installation
+npm install --global pnpm@11.29.0 # once for this Node installation
 pnpm install --frozen-lockfile
 pnpm build
 pnpm lint
