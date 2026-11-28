@@ -27,7 +27,7 @@ pnpm lint
 pnpm test
 ```
 
-`pnpm build` includes TypeScript typechecking for the current workspace packages; each package's build runs `tsc`. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
+`pnpm build` includes TypeScript typechecking for the current workspace packages' source files; each package's build runs `tsc`, but its configuration excludes test files. Vitest runs the tests without a separate TypeScript typecheck. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
 
 ## Commits and publishing
 
@@ -45,4 +45,4 @@ pnpm test
 
 ## Repository hygiene
 
-Do not commit credentials, real session data, dependencies, generated build output, or logs. Keep fixtures and captured traffic sanitized. The `recordings/` directory must be gitignored because it holds raw bodies; **current gap:** `.gitignore` does not yet contain that entry, so do not place recordings there until it is added. Review staged content: `.gitignore` does not untrack files or detect secrets. If a secret is committed, revoke or rotate it; deleting it in a later commit is insufficient.
+Do not commit credentials, real session data, dependencies, generated build output, or logs. Keep fixtures and captured traffic sanitized. The repository-root `recordings/` directory is gitignored because recordings can contain raw bodies. The recorder is not implemented and `--out` can name another directory, which this rule does not protect. Review staged content: `.gitignore` does not untrack files or detect secrets. If a secret is committed, revoke or rotate it; deleting it in a later commit is insufficient.
