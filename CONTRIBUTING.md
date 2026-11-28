@@ -23,11 +23,12 @@ Follow the [README](README.md) to install the pinned Node and pnpm versions. Run
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
+pnpm typecheck
 pnpm lint
 pnpm test
 ```
 
-`pnpm build` includes TypeScript typechecking for the current workspace packages' source files; each package's build runs `tsc`, but its configuration excludes test files. Vitest runs the tests without a separate TypeScript typecheck. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
+`pnpm build` typechecks the current workspace packages' source files. `pnpm typecheck` separately typechecks test files without emitting output. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
 
 ## Commits and publishing
 

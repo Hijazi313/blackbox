@@ -16,5 +16,6 @@ jobs:
       - run: node --version && pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
