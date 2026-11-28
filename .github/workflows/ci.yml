@@ -13,6 +13,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: node --version && pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm lint
