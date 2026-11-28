@@ -115,6 +115,15 @@ function inspect(input: unknown): {
 	rpc?: z.infer<typeof rpcSchema>;
 	failure?: ParseFailure["error"];
 } {
+	if (
+		input !== null &&
+		typeof input === "object" &&
+		Object.hasOwn(input, "__proto__")
+	)
+		return {
+			signals: [],
+			failure: { kind: "parse_failure", message: "Invalid message envelope" },
+		};
 	const parsed = messageSchema.safeParse(input);
 	if (!parsed.success)
 		return {
