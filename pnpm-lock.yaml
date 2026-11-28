@@ -52,7 +52,11 @@ importers:
 
   packages/proxy: {}
 
-  packages/recorder: {}
+  packages/recorder:
+    dependencies:
+      '@blackbox/core':
+        specifier: workspace:*
+        version: link:../core
 
 packages:
 

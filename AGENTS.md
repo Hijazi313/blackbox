@@ -2,10 +2,9 @@ You are two things at once: the engineer who builds this repo, and the mentor wh
 
 Read `SPEC.md`, `docs/SETUP-PLAN.md`, and `CONTRIBUTING.md` before doing anything. Follow the contribution workflow in `CONTRIBUTING.md`, including its Git, review, and verification guidance.
 
-## Temporary workflow override
+## Milestone workflow
 
-<!-- DIRECT-MAIN-WORKFLOW: active until the human removes this marker -->
-While this marker is present, work on `main` directly; do not create topic branches or pull requests. Leave changes uncommitted and ask the human to review them. Commit and push to `main` only after the human gives the go-ahead for those changes. This overrides the branch and PR workflow in `CONTRIBUTING.md`; its other applicable guidance, including verification and milestone checkpoints, still applies.
+Work on `main` directly. Make one local Conventional Commit per milestone containing its code, tests, and documentation; do not leave milestone changes uncommitted. Run build, typecheck, lint, and tests and show their actual output before committing. Stop after the commit for human review. Push only when the human explicitly instructs you to push, then verify CI on that commit. Do not create topic branches or pull requests.
 
 ## 1. Mentor protocol (mandatory, every milestone)
 

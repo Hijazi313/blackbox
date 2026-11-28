@@ -6,12 +6,9 @@ Blackbox is developed in small, reviewable milestones. Read [SPEC.md](SPEC.md) f
 
 Follow the [README](README.md) to install the pinned Node and pnpm versions. Run `nvm use` from the repository root when starting a new shell. Install from the lockfile with `pnpm install --frozen-lockfile`; commit the lockfile when dependency changes update it.
 
-## Branches and starting work
+## Starting a milestone
 
-- Treat `main` as the integration branch. Start each independent change from an up-to-date `origin/main` on a short-lived topic branch. Agent-created branches use `codex/<short-description>` unless instructed otherwise; other contributors can use names such as `feat/<description>` or `fix/<description>`.
-- Before branching, inspect `git status --short --branch` and preserve any staged, unstaged, or untracked work. Fetch the remote, then create the branch from the intended base, for example `git switch --no-track -c codex/add-redaction origin/main`. Do not silently discard changes or move another person's branch.
-- Use a separate worktree when work would interfere; coordinate ownership and preserve work before removing it. Worktrees share the repository and do not isolate ports, credentials, or services.
-- Keep branches focused; at handoff state the milestone, branch, checkout, base, owner, outstanding work, and verification status.
+Work directly on `main`. Inspect Git status and preserve existing work before changing anything. Complete one milestone at a time, including its tests and documentation. Do not create topic branches or pull requests.
 
 ## Build and verify
 
@@ -32,17 +29,10 @@ pnpm test
 
 ## Commits and publishing
 
-- Review the diff and stage specific relevant files, preserving unrelated changes. Commit each coherent, reviewable increment with its tests and documentation; do not split a single change mechanically by file or layer.
-- Use Conventional Commit subjects such as `feat(core): add header redaction` or `test(fixture): reject legacy initialization`. Explain what changed and why; put non-obvious rationale, compatibility impacts, and migrations in the body where needed.
-- Publishing and merging require authorization. Before an authorized push, review the commits and verification evidence. Push the topic branch with `git push -u origin <branch>` on its first publication; subsequent pushes use its configured upstream. Confirm the remote branch points to the intended commit.
-- Never force-push `main` or rewrite shared history. Prefer a new commit or revert. If an unmerged personal branch must be rewritten, coordinate with anyone using it and use `--force-with-lease`, not an unconditional force push.
-
-## Pull requests and integration
-
-- Submit a focused pull request (PR) from the topic branch to `main`. Describe the problem, resulting behavior, relevant decisions, verification results, and remaining limitations. Use a concise title consistent with the commit convention.
-- Review the complete diff and check GitHub Actions for the **current PR head** after the last push. Resolve review comments and rerun checks after changes. Require a human reviewer when one is available; obtain milestone confirmation separately as required by [AGENTS.md](AGENTS.md).
-- Merge only when the requested review, applicable checks, and authorization are satisfied. Prefer squash merging a focused PR so `main` receives one coherent commit; preserve useful context in the final message. Delete a merged topic branch when safe, after checking no remaining work depends on it.
-- Repository administrators should configure `main` protection to require PRs and the CI check and block force pushes and deletion; require independent approval when a reviewer is available. This document states the intended policy, not proof that GitHub enforces it. Until configured, contributors must follow the workflow manually.
+- Review the diff and commit each completed milestone as one coherent commit containing its code, tests, and documentation. Do not leave milestone changes uncommitted. Use a Conventional Commit subject, such as `feat(recorder): record events in JSONL`.
+- Before committing, run the checks above and show their actual output. Stop after the local commit for human review. Do not push until the human explicitly instructs you to push.
+- After an authorized push, verify GitHub Actions for that exact commit and report the result. Never force-push `main` or rewrite shared history; prefer a new commit or revert.
+- GitHub branch protection is an administrative configuration, not proof of the workflow above. Configure it consistently with direct commits if desired.
 
 ## Repository hygiene
 
