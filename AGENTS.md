@@ -47,7 +47,7 @@ Work in small milestones. Every milestone follows this loop. Do not skip steps.
 - `packages/core` has no I/O (no network, no files). Logic stays separate from transport.
 - Validate data at the boundary with zod. Do not trust incoming messages.
 - The proxy must forward messages faithfully. Never alter, reorder or drop a message it relays, except where a later release's policy explicitly says so.
-- Redact secrets by default (Authorization headers, tokens, cookies) before anything is stored or logged. Bind servers to `127.0.0.1` unless told otherwise.
+- Redact sensitive headers before storage. Request and response bodies stay raw in the local store; redact bodies in exports and Blackbox's own diagnostic logs. The local store holds raw bodies, so keep it gitignored, never commit or share it, and create files with restricted permissions. Bind servers to `127.0.0.1` unless told otherwise.
 - Tests: use fixtures and a fake MCP server. Tests must not need a real AI model or internet.
 - Commits: small, one idea each, message says what and why.
 - Every decision that could reasonably go another way gets a file in `docs/decisions/` using the template there.

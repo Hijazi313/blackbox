@@ -94,6 +94,50 @@ test("classifies independent signals and conflicts", () => {
 	).toBe("unknown");
 });
 
+test.each([
+	["Mcp-Method", "tools/call", "header:mcp-method"],
+	["Mcp-Name", "greet", "header:mcp-name"],
+])("classifies %s on its own", (name, value, signal) => {
+	expect(detectEra({ headers: { [name]: value } })).toEqual({
+		era: "modern",
+		signals: [signal],
+	});
+});
+
+test.each([
+	["2026-07-27", "unknown"],
+	["2026-07-28", "modern"],
+	["2026-07-29", "modern"],
+] as const)("classifies metadata version %s", (version, era) => {
+	expect(
+		detectEra({
+			body: {
+				params: {
+					_meta: { "io.modelcontextprotocol/protocolVersion": version },
+				},
+			},
+		}).era,
+	).toBe(era);
+});
+
+test.each([
+	["null", null],
+	["array", []],
+	["number", 42],
+	["string", "invalid"],
+	["huge input", "x".repeat(1_000_000)],
+	["__proto__ key", JSON.parse('{"__proto__":{"polluted":true}}') as unknown],
+])("returns typed failures for hostile %s input", (_name, input) => {
+	expect(parseEvent(input)).toMatchObject({
+		ok: false,
+		error: { kind: "parse_failure" },
+	});
+	expect(detectEra(input)).toMatchObject({
+		era: "unknown",
+		parseFailure: { kind: "parse_failure" },
+	});
+});
+
 test.each([-32020, -32021, -32022])("recognizes modern error %s", (code) => {
 	expect(detectEra({ body: { id: 1, error: { code } } })).toEqual({
 		era: "modern",
