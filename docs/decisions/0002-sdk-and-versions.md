@@ -12,3 +12,5 @@ What would change it: A supported SDK release or compatibility requirement that 
 Status: proposed
 
 Lockfile resolution checked 2026-11-28: server 2.4.0, client 2.4.0, core 2.4.0, Node adapter 2.1.2, Zod 4.6.7, TypeScript 5.9.3, Vitest 4.0.15, Biome 2.3.11 and Node types 24.10.1. The fixture directly depends on server, Node adapter and Zod. The Node adapter connects the SDK's HTTP handler to Node; manually adapting web requests is the alternative but adds transport code to the fixture. Node is now pinned to 26.13.1 in `.nvmrc` and `engines.node`, and pnpm to 11.29.0 in `packageManager`.
+
+TypeScript 7.0 ships no programmatic compiler API; its team expects a new API in 7.1, and recommends the `@typescript/typescript6` npm alias as a compatibility fallback ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), checked 2026-11-28).
