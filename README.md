@@ -1,58 +1,74 @@
 # Blackbox
 
-**A flight recorder for AI agents.** Blackbox is being built as a proxy between an AI agent and its tools: first to record requests and responses, then to support replay and safety policies in later releases.
+**A flight recorder for AI agents.** Blackbox sits between an AI agent and the tools it calls, records every request and response, and (in later releases) replays sessions and enforces safety policies.
 
-> **Status:** Early development. The core event schema, header redaction, protocol-era detection, fake server, and local recorder are implemented. The proxy and CLI are not implemented yet; Blackbox cannot record live agent traffic end to end today.
+> **Status:** early development. The foundation and the recorder are built. The transparent proxy and the CLI are in progress. See the [roadmap](#roadmap).
+
+---
 
 ## Why Blackbox?
 
-Agents take actions by calling tools: searching, editing files, sending messages, or changing data. The [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) is a standard for connecting agents to tools. When a tool call goes wrong, it helps to know what the agent sent and what the tool returned.
+AI agents don't just chat. They take actions: searching, editing files, sending messages, changing data. They do this by calling external tools, usually through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), the open standard for connecting agents to tools.
 
-Blackbox is intended to observe that exchange:
+When an agent misbehaves, it is hard to answer basic questions:
 
-```text
+- What exactly did the agent ask the tool to do?
+- What did the tool return?
+- Can I reproduce this and test a fix?
+- Can I stop it from happening again?
+
+Blackbox answers these by observing the one place all of that traffic passes through.
+
+```
 Agent (MCP client)  <-->  Blackbox  <-->  MCP server (tools)
 ```
 
 ## Release plan
 
-| Release | Goal | Question |
-| --- | --- | --- |
-| **v1 Record** | Record calls and results faithfully | What happened? |
-| **v2 Replay** | Serve recorded tool results and compare runs | Can I reproduce it and test a fix? |
-| **v3 Guard** | Add policies, limits, and other safeguards | Can I prevent it for many users? |
+| Release       | Job                                                                                            | Question it answers                |
+| ------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------- |
+| **v1 Record** | Log every call and result faithfully                                                           | What happened?                     |
+| **v2 Replay** | Re-run a recorded session with tool results served from the recording; diff runs               | Can I reproduce it and test a fix? |
+| **v3 Guard**  | Policy rules, prompt-injection checks, step and cost limits, multi-tenant, scalable deployment | Can I prevent it, for many users?  |
 
-The v2 and v3 plans are outlines, not implemented features. See [SPEC.md](SPEC.md) for scope and [the setup plan](docs/SETUP-PLAN.md) for milestone details.
-
-## What exists today
-
-- A Zod-validated event schema, case-insensitive sensitive-header redaction, and per-message protocol-era detection with evidence and an `unknown` result for ambiguous cases.
-- A JSONL recorder and reader: one JSON object per line, serialized appends, exclusive run-file creation, restricted creation permissions, and line-numbered errors for corrupt or truncated records.
-- A fake MCP server with a `greet` tool, direct tests, and a sanitized captured session.
-
-The recorder accepts already-built events; it does **not** redact them. Integrating redaction and fail-open recording into the relay is planned for M6. Replay, policy enforcement, and a user-facing CLI are not available yet.
+Each release gets its own spec revision before building starts. See [SPEC.md](SPEC.md).
 
 ## Design principles
 
-- **Relay raw, parse to observe.** The planned proxy forwards message bodies untouched and parses a copy for recording. Streaming responses must be forwarded without waiting for the complete response.
-- **Fail open.** In v1, a recording failure should not break the tool call. This behavior is planned for M6.
-- **Keep the core pure.** `packages/core` contains logic without file or network I/O; the recorder handles local files separately.
-- **Validate at boundaries.** Validate incoming data rather than trusting its shape. Protocol-era detection is evidence about individual messages, not a guarantee about a whole conversation.
-- **Keep decisions visible.** Trade-offs and conditions for revisiting them live in [docs/decisions](docs/decisions/).
+- **Relay raw, parse to observe.** Message bodies are forwarded untouched. Blackbox parses a copy only to record it, so observing can never alter what the agent and the tool say to each other.
+- **Recording never breaks the call.** In v1, if recording fails, the call still goes through (fail open), and failures are counted so gaps are visible.
+- **Protocol-era aware.** MCP changed substantially in spec revision `2026-07-28`, which removes the `initialize` handshake and sessions. Real servers may speak either the legacy or the modern protocol, so Blackbox classifies each message individually and reports `unknown` when the evidence is weak, rather than guessing.
+- **Pure core, I/O at the edges.** `packages/core` has no network or file access. It is easy to test and is reused unchanged by later releases.
+- **Validate at the boundary.** Incoming data is validated with [zod](https://zod.dev) once, and everything after it can trust the shape.
+- **Local-first and private by default.** The server binds to `127.0.0.1`. Recordings are stored with restricted permissions (`0600` files, `0700` directories).
+- **Decisions are written down.** Each choice that could reasonably go another way is recorded, with what would change it, in [docs/decisions](docs/decisions/).
+
+## Current capabilities
+
+- Typed event schema, validated with zod
+- Case-insensitive redaction of sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, and any header containing `token` or `key`)
+- Per-message protocol-era detection (`legacy`, `modern`, `unknown`) that returns the evidence behind each label
+- Append-only JSONL recorder: serialized concurrent appends, exclusive file creation, private file permissions, and a reader that reports corrupt or truncated lines without losing valid events
+- A fake MCP server fixture for tests and captured sample sessions
 
 ## Roadmap
 
-- [x] **M0–M3:** protocol research, workspace, fake server, core schema and redaction
-- [x] **M4:** local recorder and reader
-- [ ] **M5:** directly tested streaming fixture, then transparent HTTP relay
-- [ ] **M6:** connect recording to the relay, with redaction and fail-open behavior
-- [ ] **M7:** CLI and MCP Inspector check
-- [ ] **v2:** replay and run comparison
-- [ ] **v3:** policies, safeguards, and multi-user deployment
+- [x] **M0** Verify protocol facts against the current MCP spec
+- [x] **M1** Workspace skeleton and CI
+- [x] **M2** Fake MCP server fixture and captured sample sessions
+- [x] **M3** Core: event schema, redaction, era detection
+- [x] **M4** Recorder: append-only JSONL, reader
+- [ ] **M5** Transparent HTTP relay (byte-identical forwarding, streaming responses)
+- [ ] **M6** Wire recording into the relay (fail open, redaction applied)
+- [ ] **M7** CLI (`blackbox start`, `blackbox show <run>`) and an MCP Inspector check
+- [ ] **v2** Replay, request matching, run diffing, SQLite
+- [ ] **v3** Policy engine, prompt-injection screening, OpenTelemetry export, multi-tenant, stateless deployment
+
+The detailed plan lives in [docs/SETUP-PLAN.md](docs/SETUP-PLAN.md).
 
 ## Getting started (development)
 
-The project pins Node.js **26.13.1** in [`.nvmrc`](.nvmrc) and pnpm **11.29.0** in `package.json`. Install [nvm](https://github.com/nvm-sh/nvm), then run from the repository root:
+Requirements: the Node.js version in [`.nvmrc`](.nvmrc) (26.x LTS) and the pnpm version pinned in `package.json`.
 
 ```sh
 nvm install
@@ -77,36 +93,46 @@ It listens at `http://127.0.0.1:3000/mcp` and exposes a `greet` tool. See [its R
 
 ## Repository layout
 
-```text
+```
 packages/
-  core/        Event schema, redaction, and era detection (no I/O)
-  recorder/    Local JSONL writer and reader
-  proxy/       HTTP relay placeholder
-  cli/         CLI placeholder
+  core/        Pure logic: event schema, redaction, era detection (no I/O)
+  recorder/    Append-only JSONL writer and reader (file I/O)
+  proxy/       Transparent HTTP relay (in progress)
+  cli/         Command-line interface (planned)
 fixtures/
-  fake-server/ Predictable MCP server for tests
+  fake-server/ Fake MCP server for tests
   sessions/    Sanitized captured sessions
 docs/
-  decisions/   Recorded design choices
+  decisions/   Architecture decision records
   SETUP-PLAN.md
 SPEC.md        Release scope and requirements
-AGENTS.md      Agent workflow and engineering rules
+AGENTS.md      Rules for AI coding agents working in this repo
 CONTRIBUTING.md
 ```
 
-## Security and privacy
+## Security and privacy notes
 
-Local recordings contain **raw request and response bodies** for future replay. Bodies, tool arguments, and URL query strings can contain secrets. Treat recordings as sensitive; do not commit or share them. `recordings/` at the repository root is gitignored, but other output directories are not automatically protected.
+- Header redaction is applied before storage. **Request and response bodies are stored raw**, because replay needs them. Bodies, tool arguments, and URL query strings can contain secrets.
+- Treat the local recordings directory as sensitive. Never commit or share it. A redacted export for sharing is planned as a separate view.
+- Blackbox is an observability tool today, not a security boundary. Blocking unsafe actions arrives in v3.
 
-The recorder creates a new output directory with mode `0700` and a run file with mode `0600`, subject to the operating system and umask. It does not change permissions on an existing directory; its parent must already exist. Callers must provide a private directory and redact sensitive headers before passing events to the recorder. A redacted export is a future separate view. See [decision 0003](docs/decisions/0003-event-record.md) and [decision 0009](docs/decisions/0009-recorder.md).
+## How this project is built
 
-The intended v1 proxy is an observation tool, not a security boundary. Blocking or changing tool calls is outside v1.
-
-## Contributing
-
-Blackbox is built in small, verified milestones with human review. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the Git workflow, and [AGENTS.md](AGENTS.md) for the mentor and engineering rules.
+Blackbox is developed in small, verified milestones. An AI coding agent (Codex) implements each milestone under the rules in [AGENTS.md](AGENTS.md): brief, build, verify, debrief, then stop for human review. Every milestone is reviewed against the MCP specification and current documentation before it is approved. Decisions and trade-offs are recorded in [docs/decisions](docs/decisions/). See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 
 ## References
 
-- [MCP specification](https://modelcontextprotocol.io/specification/)
-- [MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/)
+- [MCP specification](https://modelcontextprotocol.io/specification/latest)
+- [MCP 2026-07-28 release notes](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
+- [MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/v2/llms.txt)
+
+## License
+
+TODO: choose a license (for example MIT or Apache-2.0) and add a `LICENSE` file.
+
+## Author
+
+Built with ❤️ by **Hamza**, a full-stack engineer moving into AI engineering, learning how agent infrastructure really works by building it in the open.
+
+- GitHub: [@Hijazi313](https://github.com/Hijazi313)
+- LinkedIn: <!-- add your link -->
