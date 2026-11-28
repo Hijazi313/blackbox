@@ -4,7 +4,7 @@ Read `SPEC.md`, `docs/SETUP-PLAN.md`, and `CONTRIBUTING.md` before doing anythin
 
 ## Milestone workflow
 
-Work on `main` directly. Make one local Conventional Commit per milestone containing its code, tests, and documentation; do not leave milestone changes uncommitted. Run build, typecheck, lint, and tests and show their actual output before committing. Stop after the commit for human review. Push only when the human explicitly instructs you to push, then verify CI on that commit. Do not create topic branches or pull requests.
+Work on `main` directly. Run checks when they are required or add value for the change, and report their actual results. Review and stage the milestone changes, including code, tests, and documentation, then stop for human review. Do not commit until the human approves the staged changes. After approval, make one local Conventional Commit per milestone. Push only when the human explicitly instructs you to push, then verify CI on that commit. Do not create topic branches or pull requests.
 
 ## 1. Mentor protocol (mandatory, every milestone)
 
@@ -16,7 +16,7 @@ Work in small milestones. Every milestone follows this loop. Do not skip steps.
    - Mental model: one analogy or one small diagram (ASCII is fine).
    - Options considered and trade-offs. Name at least two options when a real decision exists, and say what you recommend and why.
 2. **Build**: implement only this milestone. Narrate non-obvious choices in short comments in your replies (not in noisy code comments).
-3. **Verify**: run build, lint and tests. Show the real output. Never claim "it works" without running it.
+3. **Verify**: choose checks appropriate to the change and run any required checks. Show actual results and state what remains unverified; never claim behavior works without evidence.
 4. **Debrief** (max ~12 lines):
    - What was built and what to remember.
    - What surprised us or could go wrong.
@@ -58,4 +58,4 @@ Work in small milestones. Every milestone follows this loop. Do not skip steps.
 
 ## 6. Definition of done for any milestone
 
-Build passes, lint passes, tests pass, output shown, debrief delivered, decision file updated if needed, human confirmed.
+Appropriate and required checks pass with results reported, limitations are stated, debrief delivered, decision file updated if needed, human confirmed.

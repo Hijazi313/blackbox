@@ -13,9 +13,9 @@ Work directly on `main`. Inspect Git status and preserve existing work before ch
 ## Build and verify
 
 - Follow the current milestone and existing code conventions. Keep `packages/core` free of network and file I/O, validate incoming data with Zod, forward messages faithfully, and bind servers to `127.0.0.1` unless directed otherwise. Redact sensitive headers before storage; request and response bodies stay raw in the local store (needed for replay; see [decision 0003](docs/decisions/0003-event-record.md)). Body redaction applies to exports and Blackbox's own diagnostic logs.
-- Add tests for behavior and relevant edge cases. Use fixtures rather than live services or AI models. Tests must not pass with zero tests; do not enable `passWithNoTests`. The [fake server README](fixtures/fake-server/README.md) describes its behavior and limits; its tests require a temporary localhost port.
+- Add tests when they meaningfully verify behavior or relevant edge cases. Use fixtures rather than live services or AI models. Tests must not pass with zero tests; do not enable `passWithNoTests`. The [fake server README](fixtures/fake-server/README.md) describes its behavior and limits; its tests require a temporary localhost port.
 - Justify each new dependency and consider an alternative. Do not bypass pnpm's release-age policy; any new install-script allowance needs a decision note. Record decisions that could reasonably go another way in [docs/decisions](docs/decisions/) using the [template](docs/decisions/0000-template.md). Keep explanations of purpose and limitations close to the code they describe.
-- Before proposing a change, run the same checks as CI from the repository root:
+- Choose checks appropriate to the change and run any required checks. For example, CI runs the following from the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -29,8 +29,8 @@ pnpm test
 
 ## Commits and publishing
 
-- Review the diff and commit each completed milestone as one coherent commit containing its code, tests, and documentation. Do not leave milestone changes uncommitted. Use a Conventional Commit subject, such as `feat(recorder): record events in JSONL`.
-- Before committing, run the checks above and show their actual output. Stop after the local commit for human review. Do not push until the human explicitly instructs you to push.
+- Run appropriate and required checks and show their actual results. Review and stage the completed milestone changes, including code, tests, and documentation, then stop for human review. Do not commit until the human approves the staged changes.
+- After approval, make one coherent local commit per milestone. Use a Conventional Commit subject, such as `feat(recorder): record events in JSONL`. Do not push until the human explicitly instructs you to push.
 - After an authorized push, verify GitHub Actions for that exact commit and report the result. Never force-push `main` or rewrite shared history; prefer a new commit or revert.
 - GitHub branch protection is an administrative configuration, not proof of the workflow above. Configure it consistently with direct commits if desired.
 
