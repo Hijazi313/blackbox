@@ -1,0 +1,37 @@
+== Info:   Trying 127.0.0.1:3000...
+== Info: Connected to 127.0.0.1 (127.0.0.1) port 3000
+=> Send header, 166 bytes (0xa6)
+0000: POST /mcp HTTP/1.1
+0014: Host: 127.0.0.1:3000
+002a: User-Agent: curl/8.7.1
+0042: Content-Type: application/json
+0062: Accept: application/json, text/event-stream
+008f: Content-Length: 162
+00a4: 
+=> Send data, 162 bytes (0xa2)
+0000: {"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protoco
+0040: lVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"l
+0080: egacy-client","version":"1.0.0"}}}
+== Info: upload completely sent off: 162 bytes
+<= Recv header, 26 bytes (0x1a)
+0000: HTTP/1.1 400 Bad Request
+<= Recv header, 32 bytes (0x20)
+0000: content-type: application/json
+<= Recv header, 37 bytes (0x25)
+0000: Date: Sat, 28 Nov 2026 09:31:53 GMT
+<= Recv header, 24 bytes (0x18)
+0000: Connection: keep-alive
+<= Recv header, 23 bytes (0x17)
+0000: Keep-Alive: timeout=5
+<= Recv header, 28 bytes (0x1c)
+0000: Transfer-Encoding: chunked
+<= Recv header, 2 bytes (0x2)
+0000: 
+<= Recv data, 173 bytes (0xad)
+0000: a2
+0004: {"jsonrpc":"2.0","error":{"code":-32022,"message":"Unsupported p
+0044: rotocol version: 2025-11-25","data":{"supported":["2026-07-28"],
+0084: "requested":"2025-11-25"}},"id":2}
+00a8: 0
+00ab: 
+== Info: Connection #0 to host 127.0.0.1 left intact

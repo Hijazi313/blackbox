@@ -41,6 +41,7 @@ Teach: why append-only, what could corrupt a log, when to move to SQLite.
 Checkpoint: tests pass.
 
 **M5: Transparent relay.**
+Prerequisite before M5: add a streaming tool or response to the fake server using `text/event-stream`, and test it directly. The relay must then be tested against that stream without buffering the whole response before forwarding it.
 HTTP proxy that forwards and returns unchanged, no recording yet. Prove byte-identical bodies and status through the proxy against the fake server.
 Teach: what "faithful" means and why headers like `Host` and hop-by-hop headers need care. Decision `0001` relay style.
 Checkpoint: identity test passes, decision 0001 accepted.
