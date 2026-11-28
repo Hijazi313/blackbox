@@ -16,5 +16,7 @@ pnpm test
 ```
 
 Run `nvm use` when entering the repository in a new shell. CI reads the same `.nvmrc`.
-The test command currently succeeds with no test files; it does not yet verify behavior.
+The tests include a core smoke test and direct HTTP checks against the fake MCP server.
 When updating Node, update `.nvmrc` and the `engines.node` field together, then rerun the checks.
+
+To run the modern-only fake server after building, use `pnpm --filter @blackbox/fake-server start`. It listens on `127.0.0.1:3000/mcp` and exposes a `greet` tool.

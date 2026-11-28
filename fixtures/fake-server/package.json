@@ -4,6 +4,12 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "tsc -p tsconfig.json"
+		"build": "tsc -p tsconfig.json",
+		"start": "node dist/start.js"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/node": "2.1.2",
+		"@modelcontextprotocol/server": "2.4.0",
+		"zod": "4.6.7"
 	}
 }

@@ -10,3 +10,5 @@ Installed SDK inspection: `@modelcontextprotocol/core` 2.4.0 declares `LATEST_PR
 Registry check: npm registry DNS failed at install time; pnpm completed installation and reported the versions above, but its output alone does not prove the latest registry tags. The npm web listings checked on 2026-11-28 showed server/client 2.4.0 and Zod 4.6.7 as latest. Check the registry again when available. Node and Express adapters were not installed.
 What would change it: A supported SDK release or compatibility requirement that changes modern protocol support, or a verified dependency incompatibility.
 Status: proposed
+
+Lockfile resolution checked 2026-11-28: server 2.4.0, client 2.4.0, core 2.4.0, Node adapter 2.1.2, Zod 4.6.7, TypeScript 5.9.3, Vitest 4.0.15, Biome 2.3.11 and Node types 24.10.1. The fixture directly depends on server, Node adapter and Zod. The Node adapter connects the SDK's HTTP handler to Node; manually adapting web requests is the alternative but adds transport code to the fixture. Node is now pinned to 26.13.1 in `.nvmrc` and `engines.node`, and pnpm to 9.15.0 in `packageManager`.
