@@ -49,6 +49,7 @@ Each release gets its own spec revision before building starts. See [SPEC.md](SP
 - Case-insensitive redaction of sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, and any header containing `token` or `key`)
 - Per-message protocol-era detection (`legacy`, `modern`, `unknown`) that returns the evidence behind each label
 - Append-only JSONL recorder: serialized concurrent appends, exclusive file creation, private file permissions, and a reader that reports corrupt or truncated lines without losing valid events
+- Transparent HTTP relay: byte-identical request/response forwarding, SSE streaming with backpressure, hop-by-hop header stripping, and loopback `Host`/`Origin` listener protection
 - A fake MCP server fixture for tests and captured sample sessions
 
 ## Roadmap
@@ -58,7 +59,7 @@ Each release gets its own spec revision before building starts. See [SPEC.md](SP
 - [x] **M2** Fake MCP server fixture and captured sample sessions
 - [x] **M3** Core: event schema, redaction, era detection
 - [x] **M4** Recorder: append-only JSONL, reader
-- [ ] **M5** Transparent HTTP relay (byte-identical forwarding, streaming responses)
+- [x] **M5** Transparent HTTP relay (byte-identical forwarding, streaming responses)
 - [ ] **M6** Wire recording into the relay (fail open, redaction applied)
 - [ ] **M7** CLI (`blackbox start`, `blackbox show <run>`) and an MCP Inspector check
 - [ ] **v2** Replay, request matching, run diffing, SQLite
@@ -97,7 +98,7 @@ It listens at `http://127.0.0.1:3000/mcp` and exposes a `greet` tool. See [its R
 packages/
   core/        Pure logic: event schema, redaction, era detection (no I/O)
   recorder/    Append-only JSONL writer and reader (file I/O)
-  proxy/       Transparent HTTP relay (in progress)
+  proxy/       Transparent HTTP relay
   cli/         Command-line interface (planned)
 fixtures/
   fake-server/ Fake MCP server for tests
