@@ -61,19 +61,29 @@ test("forwards 5 MB non-UTF8 response byte-for-byte while preserving path prefix
 	}
 });
 
-test("preserves duplicate Set-Cookie, strips hop-by-hop headers, rewrites Host, and forwards Authorization", async () => {
-	let seenHost = "";
-	let seenAuth = "";
+test("preserves duplicate Set-Cookie headers", async () => {
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(200, ["Set-Cookie", "a=1", "Set-Cookie", "b=2"]);
+		res.end("ok");
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/");
+		expect(result.status).toBe(200);
+		expect(
+			result.raw.filter((x) => x.toLowerCase() === "set-cookie"),
+		).toHaveLength(2);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("strips hop-by-hop and Connection-nominated headers", async () => {
 	let seenClientHop: string | undefined;
 	const upstream = await rawUpstream((req, res) => {
-		seenHost = req.headers.host ?? "";
-		seenAuth = req.headers.authorization ?? "";
 		seenClientHop = req.headers["x-client-hop"] as string | undefined;
 		res.writeHead(200, [
-			"Set-Cookie",
-			"a=1",
-			"Set-Cookie",
-			"b=2",
 			"Connection",
 			"close, x-remove",
 			"x-remove",
@@ -86,17 +96,11 @@ test("preserves duplicate Set-Cookie, strips hop-by-hop headers, rewrites Host, 
 	const relay = await startRelay({ upstream: upstream.url, port: 0 });
 	try {
 		const result = await call(relay.port, "/", "POST", Buffer.from("hi"), {
-			authorization: "Bearer test",
 			connection: "x-client-hop",
 			"x-client-hop": "drop-me",
 		});
 		expect(result.status).toBe(200);
-		expect(seenHost).toBe(new URL(upstream.url).host);
-		expect(seenAuth).toBe("Bearer test");
 		expect(seenClientHop).toBeUndefined();
-		expect(
-			result.raw.filter((x) => x.toLowerCase() === "set-cookie"),
-		).toHaveLength(2);
 		const pairs: [string, string][] = [];
 		for (let i = 0; i < result.raw.length; i += 2) {
 			pairs.push([
@@ -114,9 +118,89 @@ test("preserves duplicate Set-Cookie, strips hop-by-hop headers, rewrites Host, 
 	}
 });
 
-test("swallows sync and async observer errors, reports deterministic count at end, and respects copy cap", async () => {
-	const payload = Buffer.alloc(1024, 0x42);
-	let maxCopy = 0;
+test("rewrites Host to upstream authority", async () => {
+	let seenHost = "";
+	const upstream = await rawUpstream((req, res) => {
+		seenHost = req.headers.host ?? "";
+		res.writeHead(200);
+		res.end("ok");
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/");
+		expect(result.status).toBe(200);
+		expect(seenHost).toBe(new URL(upstream.url).host);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("forwards Authorization untouched", async () => {
+	let seenAuth = "";
+	const upstream = await rawUpstream((req, res) => {
+		seenAuth = req.headers.authorization ?? "";
+		res.writeHead(200);
+		res.end("ok");
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/", "GET", undefined, {
+			authorization: "Bearer test-secret",
+		});
+		expect(result.status).toBe(200);
+		expect(seenAuth).toBe("Bearer test-secret");
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("swallows synchronous observer throws without affecting response", async () => {
+	const payload = Buffer.alloc(256, 0x42);
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(200);
+		res.end(payload);
+	});
+	const relay = await startRelay({
+		upstream: upstream.url,
+		port: 0,
+		observer: () => {
+			throw new Error("sync observer");
+		},
+	});
+	try {
+		const result = await call(relay.port, "/", "POST", Buffer.from("req"));
+		expect(result.status).toBe(200);
+		expect(result.body.equals(payload)).toBe(true);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("swallows asynchronous observer rejections without affecting response", async () => {
+	const payload = Buffer.alloc(256, 0x43);
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(200);
+		res.end(payload);
+	});
+	const relay = await startRelay({
+		upstream: upstream.url,
+		port: 0,
+		observer: () => Promise.reject(new Error("async observer")),
+	});
+	try {
+		const result = await call(relay.port, "/", "POST", Buffer.from("req"));
+		expect(result.status).toBe(200);
+		expect(result.body.equals(payload)).toBe(true);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("reports deterministic observerErrors count at end", async () => {
 	let endEventErrors: number | undefined;
 	let endResolve!: () => void;
 	const endSeen = new Promise<void>((resolve) => {
@@ -124,15 +208,13 @@ test("swallows sync and async observer errors, reports deterministic count at en
 	});
 	const upstream = await rawUpstream((_req, res) => {
 		res.writeHead(200);
-		res.end(payload);
+		res.end("ok");
 	});
 	let calls = 0;
 	const relay = await startRelay({
 		upstream: upstream.url,
 		port: 0,
-		copyLimit: 64,
 		observer: (event) => {
-			maxCopy = Math.max(maxCopy, event.chunk?.length ?? 0);
 			if (event.type === "end") {
 				endEventErrors = event.observerErrors;
 				endResolve();
@@ -147,10 +229,71 @@ test("swallows sync and async observer errors, reports deterministic count at en
 		const result = await call(relay.port, "/", "POST", Buffer.from("req"));
 		await endSeen;
 		expect(result.status).toBe(200);
-		expect(result.body.equals(payload)).toBe(true);
+		expect(endEventErrors).toBe(calls);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("emits end after observerDrainTimeoutMs when an async observer never settles", async () => {
+	let endSeenFlag = false;
+	let endResolve!: () => void;
+	const endSeen = new Promise<void>((resolve) => {
+		endResolve = resolve;
+	});
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(200);
+		res.end("ok");
+	});
+	const relay = await startRelay({
+		upstream: upstream.url,
+		port: 0,
+		observerDrainTimeoutMs: 25,
+		observer: (event) => {
+			if (event.type === "end") {
+				endSeenFlag = true;
+				endResolve();
+				return;
+			}
+			return new Promise<void>(() => {});
+		},
+	});
+	try {
+		const result = await call(relay.port, "/");
+		await endSeen;
+		expect(result.status).toBe(200);
+		expect(endSeenFlag).toBe(true);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("respects observer copyLimit cap", async () => {
+	let maxCopy = 0;
+	let endResolve!: () => void;
+	const endSeen = new Promise<void>((resolve) => {
+		endResolve = resolve;
+	});
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(200);
+		res.end(Buffer.alloc(1024, 0x44));
+	});
+	const relay = await startRelay({
+		upstream: upstream.url,
+		port: 0,
+		copyLimit: 64,
+		observer: (event) => {
+			maxCopy = Math.max(maxCopy, event.chunk?.length ?? 0);
+			if (event.type === "end") endResolve();
+		},
+	});
+	try {
+		await call(relay.port, "/", "POST", Buffer.alloc(512, 0x45));
+		await endSeen;
 		expect(maxCopy).toBeLessThanOrEqual(64);
 		expect(maxCopy).toBeGreaterThan(0);
-		expect(endEventErrors).toBe(calls);
 	} finally {
 		await relay.close();
 		await upstream.close();
@@ -195,23 +338,58 @@ test("streams the first SSE event before the upstream releases the second", asyn
 		await upstream.close();
 	}
 });
-test("passes legacy headers and error bodies across GET and DELETE", async () => {
+test("passes GET 405 through unchanged", async () => {
 	const upstream = await rawUpstream((req, res) => {
-		expect(req.headers["mcp-session-id"]).toBe("session");
-		expect(req.headers["last-event-id"]).toBe("event");
+		expect(req.method).toBe("GET");
 		res.writeHead(405);
-		res.end(Buffer.from([0, 255, 42]));
+		res.end("method not allowed");
 	});
 	const relay = await startRelay({ upstream: upstream.url, port: 0 });
 	try {
-		for (const method of ["GET", "DELETE"]) {
-			const result = await call(relay.port, "/mcp", method, undefined, {
-				"Mcp-Session-Id": "session",
-				"Last-Event-ID": "event",
-			});
-			expect(result.status).toBe(405);
-			expect(result.body).toEqual(Buffer.from([0, 255, 42]));
-		}
+		const result = await call(relay.port, "/mcp", "GET");
+		expect(result.status).toBe(405);
+		expect(result.body.toString()).toBe("method not allowed");
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("passes DELETE 405 through unchanged", async () => {
+	const upstream = await rawUpstream((req, res) => {
+		expect(req.method).toBe("DELETE");
+		res.writeHead(405);
+		res.end("delete not allowed");
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/mcp", "DELETE");
+		expect(result.status).toBe(405);
+		expect(result.body.toString()).toBe("delete not allowed");
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("passes Mcp-Session-Id and Last-Event-ID headers through", async () => {
+	let seenSession: string | undefined;
+	let seenLastEvent: string | undefined;
+	const upstream = await rawUpstream((req, res) => {
+		seenSession = req.headers["mcp-session-id"] as string | undefined;
+		seenLastEvent = req.headers["last-event-id"] as string | undefined;
+		res.writeHead(200);
+		res.end("ok");
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/mcp", "GET", undefined, {
+			"Mcp-Session-Id": "session",
+			"Last-Event-ID": "event",
+		});
+		expect(result.status).toBe(200);
+		expect(seenSession).toBe("session");
+		expect(seenLastEvent).toBe("event");
 	} finally {
 		await relay.close();
 		await upstream.close();
@@ -349,27 +527,69 @@ test("upstream disconnect destroys the client response", async () => {
 	}
 });
 
-test("forwards empty notifications and error payloads byte for byte", async () => {
-	const legacyRejected = Buffer.from(
-		'{"jsonrpc":"2.0","error":{"code":-32022,"message":"Unsupported protocol version: 2025-11-25","data":{"supported":["2026-07-28"],"requested":"2025-11-25"}},"id":2}',
-	);
-	const bodies = new Map<number, Buffer>([
-		[400, legacyRejected],
-		[404, Buffer.from([0, 255, 1])],
-		[405, Buffer.from("not allowed")],
-	]);
-	const upstream = await rawUpstream((req, res) => {
-		const status = Number(req.url?.slice(1));
-		res.writeHead(status);
-		res.end(bodies.get(status));
+test("forwards 202 empty notification byte for byte", async () => {
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(202);
+		res.end();
 	});
 	const relay = await startRelay({ upstream: upstream.url, port: 0 });
 	try {
-		for (const status of [202, 400, 404, 405]) {
-			const result = await call(relay.port, `/${status}`, "POST");
-			expect(result.status).toBe(status);
-			expect(result.body).toEqual(bodies.get(status) ?? Buffer.alloc(0));
-		}
+		const result = await call(relay.port, "/mcp", "POST");
+		expect(result.status).toBe(202);
+		expect(result.body).toEqual(Buffer.alloc(0));
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("forwards 400 captured -32022 legacy initialize error byte for byte", async () => {
+	const legacyRejected = Buffer.from(
+		'{"jsonrpc":"2.0","error":{"code":-32022,"message":"Unsupported protocol version: 2025-11-25","data":{"supported":["2026-07-28"],"requested":"2025-11-25"}},"id":2}',
+	);
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(400, { "content-type": "application/json" });
+		res.end(legacyRejected);
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/mcp", "POST");
+		expect(result.status).toBe(400);
+		expect(result.body).toEqual(legacyRejected);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("forwards 404 binary error payload byte for byte", async () => {
+	const binary = Buffer.from([0, 255, 1]);
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(404);
+		res.end(binary);
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/mcp", "POST");
+		expect(result.status).toBe(404);
+		expect(result.body).toEqual(binary);
+	} finally {
+		await relay.close();
+		await upstream.close();
+	}
+});
+
+test("forwards 405 error payload byte for byte", async () => {
+	const body = Buffer.from("not allowed");
+	const upstream = await rawUpstream((_req, res) => {
+		res.writeHead(405);
+		res.end(body);
+	});
+	const relay = await startRelay({ upstream: upstream.url, port: 0 });
+	try {
+		const result = await call(relay.port, "/mcp", "POST");
+		expect(result.status).toBe(405);
+		expect(result.body).toEqual(body);
 	} finally {
 		await relay.close();
 		await upstream.close();

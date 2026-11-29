@@ -28,6 +28,7 @@ export type RelayOptions = {
 	connectTimeoutMs?: number;
 	headersTimeoutMs?: number;
 	copyLimit?: number;
+	observerDrainTimeoutMs?: number;
 };
 const hop = new Set([
 	"connection",
@@ -149,7 +150,13 @@ export async function startRelay(
 			const finish = (message?: string) => {
 				if (completed) return;
 				completed = true;
-				void Promise.allSettled(pendingObservers).then(() => {
+				const drainMs = options.observerDrainTimeoutMs ?? 1000;
+				const settled = Promise.allSettled(pendingObservers);
+				const timer = new Promise<void>((resolve) => {
+					const handle = setTimeout(resolve, drainMs);
+					handle.unref();
+				});
+				void Promise.race([settled, timer]).then(() => {
 					if (message) emit({ type: "error", message });
 					emit({ type: "end", status });
 				});
