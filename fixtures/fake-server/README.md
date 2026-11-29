@@ -23,6 +23,6 @@ The server listens at `http://127.0.0.1:3000/mcp`. Stop it with Ctrl+C. Run `pnp
 ## Scope and limits
 
 - It accepts the modern `2026-07-28` protocol and rejects legacy initialization. It does not test legacy sessions.
-- It returns JSON for the simple tool call. The SDK's JSON response mode drops mid-call notifications; this fixture does not emit them. It does not establish that the proxy handles streaming or notifications.
+- The default fixture returns JSON for the simple tool call; that mode drops mid-call notifications. A separately configured SSE fixture emits request-scoped progress and its direct test gates the final result. The proxy has not yet been tested against it.
 - Its tests call the server directly and check a successful greeting and legacy rejection. They do not yet test the proxy, recording, redaction, or byte-identical forwarding.
 - The predictable greeting makes comparisons repeatable, but does not model the changing data, failures, or credentials of a real service.

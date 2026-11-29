@@ -25,7 +25,7 @@ pnpm lint
 pnpm test
 ```
 
-`pnpm build` typechecks the current workspace packages' source files. `pnpm typecheck` separately typechecks test files without emitting output. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
+`pnpm test` builds first so tests that import built packages cannot silently use stale output. `pnpm build` typechecks the current workspace packages' source files. `pnpm typecheck` separately typechecks test files without emitting output. Report actual results, failures, and checks not run, and label anything unverified as unverified. Fix failures or explain a blocker; do not present unrun checks as passed. CI success does not replace the milestone's human confirmation.
 
 ## Commits and publishing
 

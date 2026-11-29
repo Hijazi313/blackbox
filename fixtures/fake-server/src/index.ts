@@ -9,7 +9,9 @@ import { z } from "zod";
 
 export const PROTOCOL_VERSION = "2026-07-28";
 
-export function createFakeServer() {
+export function createFakeServer(
+	options: { streaming?: { release: Promise<void> } } = {},
+) {
 	const handler = createMcpHandler(
 		() => {
 			const server = new McpServer(
@@ -26,9 +28,30 @@ export function createFakeServer() {
 					content: [{ type: "text", text: `Hello, ${name}!` }],
 				}),
 			);
+			server.registerTool(
+				"stream-greet",
+				{
+					description: "Emit progress before greeting",
+					inputSchema: z.object({ name: z.string() }),
+				},
+				async ({ name }, ctx) => {
+					const token = ctx.mcpReq._meta?.progressToken;
+					if (token !== undefined)
+						await ctx.mcpReq.notify({
+							method: "notifications/progress",
+							params: {
+								progressToken: token,
+								progress: 1,
+								total: 2,
+							},
+						});
+					await options.streaming?.release;
+					return { content: [{ type: "text", text: `Hello, ${name}!` }] };
+				},
+			);
 			return server;
 		},
-		{ legacy: "reject", responseMode: "json" },
+		{ legacy: "reject", responseMode: options.streaming ? "sse" : "json" },
 	);
 	const handle = toNodeHandler(handler);
 	const validateHost = localhostHostValidation();

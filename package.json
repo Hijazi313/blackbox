@@ -9,7 +9,7 @@
 		"build": "pnpm -r --if-present build",
 		"typecheck": "tsc -p tsconfig.test.json --noEmit",
 		"lint": "biome check .",
-		"test": "vitest run"
+		"test": "pnpm build && vitest run"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",

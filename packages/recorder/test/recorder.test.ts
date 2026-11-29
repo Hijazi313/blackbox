@@ -192,7 +192,13 @@ test.skipIf(process.platform === "win32")(
 	"creates private permissions under umask 000 in a child process",
 	async () => {
 		const dir = join(await root(), "events");
-		const moduleUrl = new URL("../dist/index.js", import.meta.url).href;
+		const built = new URL("../dist/index.js", import.meta.url);
+		const source = new URL("../src/index.ts", import.meta.url);
+		const builtStat = await stat(built).catch(() => undefined);
+		if (!builtStat || builtStat.mtimeMs < (await stat(source)).mtimeMs) {
+			throw new Error("Recorder build missing or stale; run pnpm build first");
+		}
+		const moduleUrl = built.href;
 		const script = `
  process.umask(0);
  const { Recorder } = await import(process.argv[1]);
